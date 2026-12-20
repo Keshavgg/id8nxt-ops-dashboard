@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ID8NXT Service Operations Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --card-2: #172033;
+      --border: #24304a;
+      --text: #e6ecf5;
+      --muted: #8fa0bf;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 24px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 20px;
+    }
+    .filters label { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    select, input {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 13px; outline: none;
+    }
+    button.reset {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 12px; font-size: 12px; cursor: pointer; margin-top: 16px;
+    }
+    button.reset:hover { color: var(--text); border-color: var(--accent); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi .val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kpi .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .panel h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600;
+    }
+    .badge.high { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .badge.medium { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .badge.ok { background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .alert-list, .issue-list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+    .alert-item, .issue-item {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12.5px;
+    }
+    .alert-item.high { border-left: 3px solid var(--red); }
+    .alert-item.medium { border-left: 3px solid var(--amber); }
+    .issue-item { border-left: 3px solid var(--accent); }
+    .issue-item small { color: var(--muted); display: block; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    td.num, th.num { text-align: right; }
+    .table-wrap { max-height: 360px; overflow: auto; }
+    svg.chart { width: 100%; height: 220px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Morning Operations Dashboard</h1>
+        <p class="subtitle">30-day usage &amp; reliability telemetry across 8 services — cleaned &amp; audited automatically</p>
+      </div>
+      <div id="coverage-badge" class="badge ok">Loading...</div>
+    </header>
+
+    <section class="filters">
+      <label>Service
+        <select id="f-service"><option value="all">All services</option></select>
+      </label>
+      <label>Region
+        <select id="f-region"><option value="all">All regions</option></select>
+      </label>
+      <label>From
+        <input type="date" id="f-start" />
+      </label>
+      <label>To
+        <input type="date" id="f-end" />
+      </label>
+      <label>Search
+        <input type="text" id="f-q" placeholder="service, region, date..." />
+      </label>
+      <button class="reset" id="f-reset">Reset</button>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">Total Requests</div><div class="val" id="k-req">—</div><div class="hint" id="k-rows">—</div></div>
+      <div class="kpi"><div class="label">Error Rate</div><div class="val" id="k-err">—</div><div class="hint" id="k-err-abs">—</div></div>
+      <div class="kpi"><div class="label">Avg p95 Latency</div><div class="val" id="k-p95">—</div><div class="hint">Excludes null telemetry rows</div></div>
+      <div class="kpi"><div class="label">Total Spend (USD)</div><div class="val" id="k-cost">—</div><div class="hint" id="k-cpm">—</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h2>Daily Error Rate Trend (%) <span class="badge medium" id="chart-range">—</span></h2>
+        <svg class="chart" id="err-chart" viewBox="0 0 640 220"></svg>
+      </div>
+      <div class="panel">
+        <h2>Needs Attention (7d vs prior 7d) <span class="badge high" id="alert-count">0</span></h2>
+        <div class="alert-list" id="alerts"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <h2>Service Breakdown</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Service</th><th>Region</th><th class="num">Requests</th><th class="num">Error %</th><th class="num">Avg p95</th><th class="num">Cost ($)</th></tr></thead>
+            <tbody id="svc-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Data Quality Audit <span class="badge medium" id="issue-count">0</span></h2>
+        <div class="issue-list" id="issues"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Cleaned Telemetry Rows <span class="subtitle" id="row-count-label"></span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Service</th><th>Region</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Error %</th><th class="num">p95 (ms)</th><th class="num">Cost ($)</th></tr></thead>
+          <tbody id="rows-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
+    let initialized = false;
+
+    function renderChart(daily) {
+      const svg = $("err-chart");
+      if (!daily.length) { svg.innerHTML = ""; return; }
+      const W = 640, H = 220, padL = 42, padR = 14, padT = 16, padB = 28;
+      const maxE = Math.max(...daily.map(d => d.error_rate_pct), 0.5) * 1.15;
+      const x = i => padL + (daily.length === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (daily.length - 1));
+      const y = v => H - padB - (v / maxE) * (H - padT - padB);
+      const pts = daily.map((d, i) => `${x(i).toFixed(1)},${y(d.error_rate_pct).toFixed(1)}`).join(" ");
+      const area = `${padL},${H - padB} ${pts} ${x(daily.length - 1).toFixed(1)},${H - padB}`;
+      let grid = "";
+      for (let g = 0; g <= 4; g++) {
+        const val = (maxE * g) / 4;
+        const gy = y(val);
+        grid += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#24304a" stroke-dasharray="3,3" />`;
+        grid += `<text x="${padL - 6}" y="${gy + 4}" text-anchor="end" fill="#8fa0bf" font-size="10">${val.toFixed(2)}%</text>`;
+      }
+      const labels = `<text x="${padL}" y="${H - 8}" fill="#8fa0bf" font-size="10">${daily[0].date}</text>
+                      <text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#8fa0bf" font-size="10">${daily[daily.length - 1].date}</text>`;
+      svg.innerHTML = `${grid}
+        <polygon points="${area}" fill="rgba(59,130,246,0.16)" />
+        <polyline points="${pts}" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linejoin="round" />
+        ${daily.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.error_rate_pct)}" r="2.6" fill="#60a5fa"><title>${d.date}: ${d.error_rate_pct}% (${fmt(d.total_errors)} errors)</title></circle>`).join("")}
+        ${labels}`;
+      $("chart-range").textContent = `${daily.length} days`;
+    }
+
+    async function load() {
+      const qs = new URLSearchParams({
+        service: $("f-service").value,
+        region: $("f-region").value,
+        start: $("f-start").value,
+        end: $("f-end").value,
+        q: $("f-q").value.trim(),
+      });
+      const res = await fetch(`/api/usage?${qs}`);
+      const data = await res.json();
+
+      if (!initialized) {
+        for (const s of data.meta.services) $("f-service").insertAdjacentHTML("beforeend", `<option value="${s}">${s}</option>`);
+        for (const r of data.meta.regions) $("f-region").insertAdjacentHTML("beforeend", `<option value="${r}">${r}</option>`);
+        $("f-start").value = data.meta.dates[0] || "";
+        $("f-end").value = data.meta.dates[data.meta.dates.length - 1] || "";
+        $("coverage-badge").textContent = `${data.meta.cleaned_count} clean rows (${data.meta.raw_count} raw)`;
+        initialized = true;
+      }
+
+      const s = data.summary;
+      $("k-req").textContent = fmt(s.total_requests);
+      $("k-rows").textContent = `${s.row_count} matching records`;
+      $("k-err").textContent = `${s.error_rate_pct.toFixed(2)}%`;
+      $("k-err").style.color = s.error_rate_pct >= 1.5 ? "var(--red)" : s.error_rate_pct >= 0.8 ? "var(--amber)" : "var(--green)";
+      $("k-err-abs").textContent = `${fmt(s.total_errors)} total errors`;
+      $("k-p95").textContent = s.avg_p95_ms == null ? "—" : `${s.avg_p95_ms.toFixed(1)} ms`;
+      $("k-cost").textContent = `$${s.total_cost_usd.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      $("k-cpm").textContent = `$${s.cost_per_million_req.toFixed(2)} / 1M req`;
+
+      renderChart(data.daily);
+
+      $("alert-count").textContent = data.alerts.length;
+      $("alerts").innerHTML = data.alerts.length
+        ? data.alerts.map(a => `<div class="alert-item ${a.severity}"><strong>${a.severity.toUpperCase()}</strong> · ${a.message}</div>`).join("")
+        : `<div class="alert-item">No worsening services detected over the last 7 days.</div>`;
+
+      $("issue-count").textContent = data.issues.length;
+      $("issues").innerHTML = data.issues.map(i => `<div class="issue-item"><strong>${i.type.replace("_", " ")}</strong> — ${i.detail}<small>Action: ${i.action}</small></div>`).join("");
+
+      $("svc-body").innerHTML = data.services_summary.map(r =>
+        `<tr><td><strong>${r.service}</strong></td><td>${r.region}</td><td class="num">${fmt(r.total_requests)}</td><td class="num">${r.error_rate_pct.toFixed(2)}%</td><td class="num">${r.avg_p95_ms == null ? "—" : r.avg_p95_ms.toFixed(1) + " ms"}</td><td class="num">$${r.total_cost_usd.toFixed(2)}</td></tr>`
+      ).join("");
+
+      $("row-count-label").textContent = `(${data.rows.length} rows)`;
+      $("rows-body").innerHTML = data.rows.map(r =>
+        `<tr><td>${r.date}</td><td>${r.service}</td><td>${r.region}</td><td class="num">${fmt(r.requests)}</td><td class="num">${fmt(r.errors)}</td><td class="num">${r.error_rate_pct.toFixed(2)}%</td><td class="num">${r.p95_ms == null ? "—" : r.p95_ms.toFixed(0)}</td><td class="num">${r.cost_usd == null ? "—" : "$" + r.cost_usd.toFixed(2)}</td></tr>`
+      ).join("");
+    }
+
+    ["f-service", "f-region", "f-start", "f-end"].forEach(id => $(id).addEventListener("change", load));
+    $("f-q").addEventListener("input", load);
+    $("f-reset").addEventListener("click", () => {
+      $("f-service").value = "all"; $("f-region").value = "all"; $("f-q").value = "";
+      initialized = false;
+      $("f-service").innerHTML = '<option value="all">All services</option>';
+      $("f-region").innerHTML = '<option value="all">All regions</option>';
+      load();
+    });
+    load();
+  </script>
+</body>
+</html>
